@@ -143,7 +143,7 @@ function getLocalDateStr(d = new Date()) {
   const dt = (d instanceof Date) ? d : new Date(d);
   return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
 }
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 let CONFIG = loadConfig();
 let _MGR_REQUESTS = [];
 let _MGR_NOTICES = [];
@@ -157,12 +157,73 @@ let _MGR_ACTION_MODE = 'penalty';
 let _MGR_PEN_DAYS = 0.5;
 let _MGR_SUMMARY_DATE = '';
 
-function isNoticeInActiveCycle(n, d) {
+let _MGR_LOG_SCOPE = 'open';
+
+function getCycleInfoForDate(dateStr, endDay = 20) {
+  const dt = String(dateStr || getLocalDateStr()).slice(0, 10);
+  const parts = dt.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) {
+    const today = getLocalDateStr();
+    return { month: today.slice(0, 7), from: today.slice(0, 7) + '-01', to: today.slice(0, 7) + '-31' };
+  }
+  let [y, m, d] = parts;
+  const ed = Math.max(0, Math.min(28, Number(endDay ?? 20)));
+  if (ed > 0) {
+    let targetY = y, targetM = m;
+    if (d > ed) {
+      targetM += 1;
+      if (targetM > 12) { targetM = 1; targetY += 1; }
+    }
+    const targetMonth = `${targetY}-${String(targetM).padStart(2, '0')}`;
+    let prevY = targetY, prevM = targetM - 1;
+    if (prevM < 1) { prevM = 12; prevY -= 1; }
+    const from = `${prevY}-${String(prevM).padStart(2, '0')}-${String(ed + 1).padStart(2, '0')}`;
+    const to = `${targetMonth}-${String(ed).padStart(2, '0')}`;
+    return { month: targetMonth, from, to, label: `${targetMonth} (${from.slice(5)} ← ${to.slice(5)})` };
+  }
+  const targetMonth = `${y}-${String(m).padStart(2, '0')}`;
+  const lastD = new Date(y, m, 0).getDate();
+  return { month: targetMonth, from: `${targetMonth}-01`, to: `${targetMonth}-${String(lastD).padStart(2, '0')}`, label: targetMonth };
+}
+
+function getNoticeCycleMonth(n, d) {
+  const endDay = (d && d.payrollCycleEndDay != null) ? Number(d.payrollCycleEndDay) : 20;
+  if (n && n.date) return getCycleInfoForDate(n.date, endDay).month;
+  return String((n && n.cycleMonth) || (d && d.cycleMonth) || getLocalDateStr().slice(0, 7));
+}
+
+function isNoticeArchived(n, d) {
   if (!n || !d) return false;
-  const dt = String(n.date || '').slice(0, 10);
-  if (dt && d.cycleFrom && d.cycleTo) return dt >= d.cycleFrom && dt <= d.cycleTo;
-  if (d.cycleMonth && n.cycleMonth) return String(n.cycleMonth) === String(d.cycleMonth);
-  return true;
+  const cm = getNoticeCycleMonth(n, d);
+  if (d.coach && d.coach.type === 'manager') {
+    const byCoach = (d.approvedCyclesByCoach && n.targetCoachKey && Array.isArray(d.approvedCyclesByCoach[n.targetCoachKey]))
+      ? d.approvedCyclesByCoach[n.targetCoachKey]
+      : (Array.isArray(d.approvedCycles) ? d.approvedCycles : []);
+    return byCoach.includes(cm);
+  }
+  const appCycles = Array.isArray(d.approvedCycles) ? d.approvedCycles : [];
+  return appCycles.includes(cm);
+}
+
+function isNoticeInActiveCycle(n, d) {
+  return !isNoticeArchived(n, d);
+}
+
+const FALLBACK_KPI_AXES = [
+  { name: 'المحور الأول: الالتزام', items: [{ name: 'الالتزام', standard: 20 }, { name: 'المواعيد', standard: 5 }, { name: 'الأذونات', standard: 5 }] },
+  { name: 'المحور الثاني: الشخصية والسلوك', items: [{ name: 'المظهر', standard: 5 }, { name: 'السلوك والتفاعل مع الفريق', standard: 5 }, { name: 'السلوك مع العملاء', standard: 10 }] },
+  { name: 'المحور الثالث: الأداء الفني', items: [{ name: 'الأداء على الـ Floor', standard: 20 }, { name: 'Personal Training (PT)', standard: 20 }, { name: 'Assessments', standard: 10 }, { name: 'Classes', standard: 10 }, { name: 'التصوير والتسويق', standard: 10 }, { name: 'Supervision وتسليم الفيديوهات الأسبوعية', standard: 40 }] }
+];
+
+function getKpiAxesForCoachRole(role) {
+  const map = (COACH_DATA && COACH_DATA.kpiTemplates && typeof COACH_DATA.kpiTemplates === 'object') ? COACH_DATA.kpiTemplates : null;
+  if (map) {
+    const exact = map[role];
+    if (Array.isArray(exact) && exact.length) return exact;
+    const def = map['Coach'] || Object.values(map).find(a => Array.isArray(a) && a.length);
+    if (Array.isArray(def) && def.length) return def;
+  }
+  return FALLBACK_KPI_AXES;
 }
 
 function loadConfig() {
@@ -357,7 +418,7 @@ async function loginAndSync(silent = false) {
               const nMap = new Map();
               _MGR_NOTICES.forEach(x => nMap.set(x.id, x));
               allItems.filter(x => x.recordType === 'manager_notice').forEach(x => nMap.set(x.id, x));
-              _MGR_NOTICES = [...nMap.values()].filter(x => isNoticeInActiveCycle(x, COACH_DATA)).sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
+              _MGR_NOTICES = [...nMap.values()].sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
               COACH_DATA.notices = _MGR_NOTICES;
             } else {
               const myKey = String(COACH_DATA.coach.key);
@@ -372,7 +433,7 @@ async function loginAndSync(silent = false) {
               const nMap = new Map();
               (COACH_DATA.notices || []).forEach(x => nMap.set(x.id, x));
               liveNotices.forEach(x => nMap.set(x.id, x));
-              COACH_DATA.notices = [...nMap.values()].filter(x => isNoticeInActiveCycle(x, COACH_DATA)).sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
+              COACH_DATA.notices = [...nMap.values()].sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
             }
           }
         }
@@ -523,7 +584,7 @@ function renderLogin() {
           <span class="fl" style="font-size:24px">FL</span>
           <span class="sub" style="font-size:10px">COACH</span>
         </div>
-        <h2 style="margin:0 0 4px;font-size:20px">تطبيق كباتن Fit &amp; Lift <span class="badge b-green" style="font-size:10px">v1.7</span></h2>
+        <h2 style="margin:0 0 4px;font-size:20px">تطبيق كباتن Fit &amp; Lift <span class="badge b-green" style="font-size:10px">v1.8</span></h2>
         <div class="muted" style="margin-bottom:16px">سجّل دخولك بكود الـ PIN الخاص بك لمتابعة بياناتك وطلباتك</div>
 
         <div style="text-align:right">
@@ -587,7 +648,7 @@ function renderHomeTab() {
           <span>📖 قصة الشهر (لفت النظر والإشادات)</span>
           <span class="badge ${unreadCnt > 0 ? 'b-yellow' : 'b-green'}">${notices.length}${unreadCnt > 0 ? ' • ' + unreadCnt + ' جديد' : ''}</span>
         </div>
-        <div class="muted" style="font-size:11px;margin-bottom:8px">دورة ${esc(d.month || '')} — تتجدد تلقائياً مع بداية كل دورة جديدة من الـ HR</div>
+        <div class="muted" style="font-size:11px;margin-bottom:8px">تظل كل الملاحظات ظاهرة حتى اعتماد القبض في الـ HR — وكل ملاحظة مسجلة على دورتها</div>
         ${notices.length ? notices.map(n => `
           <div style="padding:10px;border-radius:10px;margin-bottom:8px;background:rgba(15,23,42,0.55);border-right:3px solid ${n.severity==='praise'?'#22c55e':(n.severity==='violation'?'#ef4444':'#f59e0b')}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
@@ -1176,9 +1237,12 @@ async function sendCoachAdminActionFromMobile(mode) {
   const severity = isPenalty ? 'penalty' : (document.getElementById('mgr-act-sev')?.value || 'warn');
   const penaltyDays = isPenalty ? Number(_MGR_PEN_DAYS || 0.5) : 0;
   const kpiAxis = isPenalty ? 'جزاء إداري / خصم أيام' : (document.getElementById('mgr-act-axis')?.value || 'عام / الالتزام والسلوك');
+  const actDate = (document.getElementById('mgr-act-date')?.value || getLocalDateStr()).slice(0, 10);
   const reason = (document.getElementById('mgr-act-reason')?.value || '').trim();
   if (!reason) { showToast('اكتب السبب أولاً'); return; }
 
+  const endDay = (COACH_DATA.payrollCycleEndDay != null) ? Number(COACH_DATA.payrollCycleEndDay) : 20;
+  const cycInfo = getCycleInfoForDate(actDate, endDay);
   const notice = {
     id: 'ntc_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
     recordType: 'manager_notice',
@@ -1189,10 +1253,10 @@ async function sendCoachAdminActionFromMobile(mode) {
     penaltyDays,
     kpiAxis,
     reason,
-    date: getLocalDateStr(),
-    cycleMonth: COACH_DATA.cycleMonth || '',
-    cycleFrom: COACH_DATA.cycleFrom || '',
-    cycleTo: COACH_DATA.cycleTo || '',
+    date: actDate,
+    cycleMonth: cycInfo.month,
+    cycleFrom: cycInfo.from,
+    cycleTo: cycInfo.to,
     readByCoach: false,
     readAt: '',
     createdBy: 'المدير (موبايل)',
@@ -1214,8 +1278,8 @@ async function sendCoachAdminActionFromMobile(mode) {
     const rEl = document.getElementById('mgr-act-reason');
     if (rEl) rEl.value = '';
     showToast(isPenalty
-      ? `⚖️ تم إرسال جزاء (${formatPenDays(penaltyDays)}) لـ ${co.name} — سيظهر في حسابه ويُخصم في الـ HR`
-      : `✅ تم إرسال ${severity === 'praise' ? 'الإشادة' : (severity === 'violation' ? 'المخالفة' : 'لفت النظر')} إلى حساب ${co.name}`);
+      ? `☁️ تم الحفظ بالسحابة: جزاء (${formatPenDays(penaltyDays)}) لـ ${co.name} — دورة ${cycInfo.month}`
+      : `☁️ تم الحفظ بالسحابة: ${severity === 'praise' ? 'إشادة' : (severity === 'violation' ? 'مخالفة' : 'لفت نظر')} لـ ${co.name} — دورة ${cycInfo.month}`);
     render();
   } catch (e) {
     showToast('❌ تعذر الإرسال للسحابة: ' + e.message);
@@ -1256,7 +1320,8 @@ function shareDailySummaryWhatsApp() {
 function renderManagerTeamTab() {
   const today = getLocalDateStr();
   const coaches = (COACH_DATA && Array.isArray(COACH_DATA.coachesList)) ? COACH_DATA.coachesList : [];
-  const axes = (COACH_DATA && Array.isArray(COACH_DATA.kpiAxes)) ? COACH_DATA.kpiAxes : [];
+  const selCoTmp = coaches.find(x => String(x.key) === String(_MGR_SELECTED_COACH));
+  const axes = getKpiAxesForCoachRole(selCoTmp ? selCoTmp.role : 'Coach');
   const enriched = coaches.map(co => ({ co, st: getCoachDayStatus(co, today) }));
 
   const inCnt = enriched.filter(x => x.st.state === 'in_shift').length;
@@ -1310,6 +1375,8 @@ function renderManagerTeamTab() {
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
             ${penOptions.map(o => `<button class="pill-btn ${Number(_MGR_PEN_DAYS)===o.v?'active':''}" onclick="_MGR_PEN_DAYS=${o.v};render()">${o.lbl}</button>`).join('')}
           </div>
+          <label class="label">التاريخ (يتسجل أوتوماتيك على دورته)</label>
+          <input id="mgr-act-date" type="date" class="input" value="${today}">
           <label class="label">سبب الجزاء</label>
           <textarea id="mgr-act-reason" rows="2" class="input" placeholder="اكتب سبب الجزاء بوضوح (يظهر للكابتن وفي الـ HR)..."></textarea>
           <button class="btn btn-primary btn-block" style="margin-top:10px;padding:11px;background:#ef4444;border-color:#ef4444;color:#fff" onclick="sendCoachAdminActionFromMobile('penalty')">⚖️ اعتماد وإرسال جزاء (${formatPenDays(_MGR_PEN_DAYS)})</button>
@@ -1320,11 +1387,13 @@ function renderManagerTeamTab() {
             <option value="violation">🚨 مخالفة / إنذار</option>
             <option value="praise">🌟 إشادة وتقدير</option>
           </select>
-          <label class="label">بند الـ KPI المرتبط</label>
+          <label class="label">بند الـ KPI المرتبط (${esc(selCo.role || 'Coach')})</label>
           <select id="mgr-act-axis">
             <option value="عام / الالتزام والسلوك">عام / الالتزام والسلوك</option>
-            ${axes.map(ax => `<option value="${esc(ax.name)}">${esc(ax.name)}</option>`).join('')}
+            ${axes.map(ax => `<optgroup label="${esc(ax.name)}">${(ax.items || []).map(it => `<option value="${esc(ax.name + ' — ' + it.name)}">${esc(it.name)} (${it.standard} درجة)</option>`).join('')}</optgroup>`).join('')}
           </select>
+          <label class="label">التاريخ (يتسجل أوتوماتيك على دورته)</label>
+          <input id="mgr-act-date" type="date" class="input" value="${today}">
           <label class="label">السبب والتفاصيل</label>
           <textarea id="mgr-act-reason" rows="2" class="input" placeholder="اكتب السبب بوضوح لتوثيقه في قصة الشهر والـ KPI..."></textarea>
           <button class="btn btn-primary btn-block" style="margin-top:10px;padding:11px" onclick="sendCoachAdminActionFromMobile('notice')">📤 إرسال لقصة ${esc(selCo.name)}</button>
@@ -1356,7 +1425,10 @@ function renderManagerAdminTab() {
   const pendingCnt = _MGR_REQUESTS.filter(r => r.status === 'pending').length;
   const coaches = (COACH_DATA && Array.isArray(COACH_DATA.coachesList)) ? COACH_DATA.coachesList : [];
   const reqList = _MGR_REQ_FILTER === 'pending' ? _MGR_REQUESTS.filter(r => r.status === 'pending') : _MGR_REQUESTS;
-  const ntcList = _MGR_STORY_COACH === 'all' ? _MGR_NOTICES : _MGR_NOTICES.filter(n => String(n.targetCoachKey) === String(_MGR_STORY_COACH));
+  const openNoticesAll = _MGR_NOTICES.filter(n => !isNoticeArchived(n, COACH_DATA));
+  const archNoticesAll = _MGR_NOTICES.filter(n => isNoticeArchived(n, COACH_DATA));
+  const scopedNotices = _MGR_LOG_SCOPE === 'archived' ? archNoticesAll : openNoticesAll;
+  const ntcList = _MGR_STORY_COACH === 'all' ? scopedNotices : scopedNotices.filter(n => String(n.targetCoachKey) === String(_MGR_STORY_COACH));
 
   return `
     <div class="card">
@@ -1388,8 +1460,12 @@ function renderManagerAdminTab() {
           </div>
         `).join('') : '<div class="muted" style="text-align:center;padding:16px">لا توجد طلبات في هذه القائمة حالياً</div>'}
       ` : `
+        <div class="grid-2" style="margin-bottom:8px">
+          <button class="btn btn-sm ${_MGR_LOG_SCOPE==='open'?'btn-primary':''}" onclick="_MGR_LOG_SCOPE='open';render()">🟢 المفتوحة قبل القبض (${openNoticesAll.length})</button>
+          <button class="btn btn-sm ${_MGR_LOG_SCOPE==='archived'?'btn-primary':''}" onclick="_MGR_LOG_SCOPE='archived';render()">📚 الدورات السابقة (${archNoticesAll.length})</button>
+        </div>
         <select style="margin-bottom:10px" onchange="_MGR_STORY_COACH=this.value;render()">
-          <option value="all" ${_MGR_STORY_COACH==='all'?'selected':''}>كل الكباتن (${_MGR_NOTICES.length})</option>
+          <option value="all" ${_MGR_STORY_COACH==='all'?'selected':''}>كل الكباتن (${scopedNotices.length})</option>
           ${coaches.map(c => `<option value="${esc(c.key)}" ${_MGR_STORY_COACH===c.key?'selected':''}>${esc(c.name)}</option>`).join('')}
         </select>
         ${ntcList.length ? ntcList.map(n => `
@@ -1398,7 +1474,7 @@ function renderManagerAdminTab() {
               <strong>👤 ${esc(n.coachName || '-')}</strong>
               <span class="badge ${n.severity==='praise'?'b-green':((n.severity==='violation'||n.severity==='penalty')?'b-red':'b-yellow')}">${n.severity==='penalty'?('⚖️ جزاء ' + formatPenDays(n.penaltyDays)):(n.severity==='praise'?'🌟 إشادة':(n.severity==='violation'?'🚨 مخالفة':'⚠️ لفت نظر'))}</span>
             </div>
-            <div class="muted" style="font-size:11.5px;margin-bottom:4px">${esc(n.kpiAxis || 'عام')} • ${esc(n.date || '')}</div>
+            <div class="muted" style="font-size:11.5px;margin-bottom:4px">${esc(n.kpiAxis || 'عام')} • ${esc(n.date || '')} • <span style="color:#38bdf8;font-weight:700">📅 دورة ${esc(getNoticeCycleMonth(n, COACH_DATA))}</span></div>
             <div style="font-size:13px;margin-bottom:6px">${esc(n.reason || '')}</div>
             <div style="font-size:11px">${n.readByCoach ? `<span style="color:#4ade80">👁️ اطلع عليها الكابتن ${n.readAt ? '(' + esc(String(n.readAt).slice(0,16).replace('T',' ')) + ')' : ''}</span>` : `<span class="muted">⏳ لم يقرأها الكابتن بعد</span>`}</div>
           </div>
