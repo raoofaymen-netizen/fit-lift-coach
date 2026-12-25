@@ -143,7 +143,360 @@ function getLocalDateStr(d = new Date()) {
   const dt = (d instanceof Date) ? d : new Date(d);
   return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
 }
-const APP_VERSION = '1.8.1';
+const APP_VERSION = '1.8.3';
+const LANG_KEY = 'FIT_LIFT_COACH_LANG_V1';
+let APP_LANG = (function() {
+  try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar'; } catch (e) { return 'ar'; }
+})();
+
+const EN_DICT = [
+  // Login & Sync
+  ['تطبيق كباتن Fit & Lift', 'Fit & Lift Coach App'],
+  ['سجّل دخولك بكود الـ PIN الخاص بك لمتابعة بياناتك وطلباتك', 'Sign in with your PIN to track your attendance, payslip & requests'],
+  ['كود ربط النادي (Gist ID)', 'Club Sync Code (Gist ID)'],
+  ['الصق كود الربط من الإدارة', 'Paste Club Sync Code from Admin'],
+  ['رقم البصمة (أو مفتاح الكابتن)', 'Fingerprint ID (or Coach Key)'],
+  ['مثال: 101', 'e.g. 101'],
+  ['كود الدخول السري (PIN)', 'Secret PIN Code'],
+  ['🔓 دخول ومزامنة بياناتي', '🔓 Sign In & Sync My Data'],
+  ['صيغة البيانات غير صالحة', 'Invalid vault data format'],
+  ['كود الدخول (PIN) غير صحيح', 'Incorrect PIN code'],
+  ['خوارزمية التشفير غير مدعومة', 'Unsupported encryption algorithm'],
+  ['تعذر الاتصال بالسحابة', 'Unable to connect to cloud'],
+  ['تعذر قراءة بيانات الجيم', 'Unable to read club data'],
+  ['لم يقم الأونر بنشر بيانات تطبيق الكباتن بعد من برنامج الـ HR', 'Owner has not published coach app data from HR yet'],
+  ['أدخل كود الربط (Gist ID) أو افتح الرابط المرسل من الإدارة', 'Enter Club Sync Code (Gist ID) or open the link sent by Admin'],
+  ['أدخل كود الدخول (PIN) الخاص بك', 'Enter your PIN code'],
+  ['⏳ جاري تحديث بياناتك من الـ HR...', '⏳ Syncing your data from HR...'],
+  ['لم يتم العثور على ملفك — تأكد من رقم البصمة أو الرابط', 'Profile not found — check your Fingerprint ID or link'],
+  ['✅ تم تحديث بياناتك بنجاح', '✅ Data synced successfully'],
+  ['⚠️ عرض آخر نسخة محفوظة أوفلاين', '⚠️ Showing last saved offline copy'],
+
+  // Navigation & Header
+  ['لوحة المدير', 'Manager Panel'],
+  ['تحديث مباشر', 'Live Sync'],
+  ['تحديث من الـ HR', 'Sync from HR'],
+  ['تسجيل خروج', 'Sign Out'],
+  ['الرئيسية', 'Home'],
+  ['بصمة', 'Check-in'],
+  ['الكشف', 'Payslip'],
+  ['البرايفت', 'Private PT'],
+  ['الإدارية', 'Admin'],
+  ['الكباتن', 'Team'],
+  ['ملخص اليوم', 'Daily Summary'],
+
+  // Home Tab
+  ['✓ كل أمورك منتظمة ولا توجد تنبيهات معلّقة حالياً', '✓ All good — no pending alerts right now'],
+  ['صافي المستحق لشهر', 'Net Payable for'],
+  ['— 💸 تم الصرف النهائي', '— 💸 Paid'],
+  ['— ✅ معتمد', '— ✅ Approved'],
+  ['— 🟡 قيد المراجعة', '— 🟡 Under Review'],
+  ['آخر تحديث من الإدارة:', 'Last updated by Admin:'],
+  ['كشف راتب شهر', 'Payslip for'],
+  ['قيد المراجعة وسيظهر هنا فور اعتماده من الإدارة.', 'is under review and will appear once approved by Admin.'],
+  ['🏖️ رصيد إجازات الشهر', '🏖️ Monthly Leave Balance'],
+  ['⏱️ أذونات الشهر المتبقية', '⏱️ Remaining Monthly Permits'],
+  ['📖 قصة الشهر (لفت النظر والإشادات)', '📖 Monthly Story (Notices & Praise)'],
+  ['تظل كل الملاحظات ظاهرة حتى اعتماد القبض في الـ HR — وكل ملاحظة مسجلة على دورتها', 'All notices stay visible until payroll is approved in HR — each stamped to its cycle'],
+  ['🌟 إشادة وتقدير', '🌟 Praise & Appreciation'],
+  ['🚨 مخالفة / إنذار', '🚨 Violation / Warning'],
+  ['⚠️ لفت نظر', '⚠️ Notice'],
+  ['🌟 إشادة', '🌟 Praise'],
+  ['🚨 مخالفة', '🚨 Violation'],
+  ['بند KPI:', 'KPI Item:'],
+  ['👁️ تم الاطلاع', '👁️ Acknowledged'],
+  ['لا توجد ملاحظات أو لفت نظر مسجلة لك خلال هذه الدورة — استمر على نفس الأداء الممتاز! 💪', 'No notices recorded for you this cycle — keep up the great work! 💪'],
+  ['🔔 التنبيهات والحالات', '🔔 Alerts & Status'],
+  ['📋 آخر طلباتك للإدارة', '📋 Your Recent Requests'],
+  ['+ طلب جديد', '+ New Request'],
+  ['لم ترسل أي طلبات بعد', 'No requests submitted yet'],
+  ['جديد', 'new'],
+
+  // Payslip & KPI
+  ['كشف الحساب غير متاح للعرض حالياً (سيظهر فور إتاحته أو اعتماده من الإدارة).', 'Payslip is not available yet (will appear once enabled or approved by Admin).'],
+  ['💼 ملخص قبض الفري لانس —', '💼 Freelance Payout Summary —'],
+  ['عدد الإيصالات', 'Receipts Count'],
+  ['إجمالي العمولات', 'Total Commissions'],
+  ['الخصومات / السلف', 'Deductions / Loans'],
+  ['صافي القبض', 'Net Payout'],
+  ['💰 تفاصيل كشف الراتب —', '💰 Payslip Breakdown —'],
+  ['الراتب الأساسي', 'Base Salary'],
+  ['الحضور / العمل', 'Attendance / Work Days'],
+  ['خصم التأخير', 'Late Deduction'],
+  ['خصم الانصراف المبكر', 'Early Leave Deduction'],
+  ['خصم الغياب', 'Absence Deduction'],
+  ['الجزاءات اليدوية', 'Manual Penalties'],
+  ['خصم تقييم KPI', 'KPI Deduction'],
+  ['السلف', 'Loans / Advances'],
+  ['المكافآت والإضافي', 'Bonuses & Overtime'],
+  ['صافي الراتب المستحق', 'Net Salary Payable'],
+  ['⭐ تقييم الأداء (KPI)', '⭐ Performance Score (KPI)'],
+  ['المحور', 'Axis'],
+  ['الدرجة', 'Score'],
+  ['المجموع الكلي', 'Total Score'],
+  ['⏰ تفاصيل أيام التأخير', '⏰ Late Days Breakdown'],
+  ['التاريخ', 'Date'],
+  ['الحضور', 'Check-in'],
+  ['التأخير', 'Delay'],
+  ['الخصم', 'Deduction'],
+  ['غياب:', 'Absent:'],
+  ['تم الصرف', 'Paid'],
+  ['معتمد', 'Approved'],
+  ['قيد المراجعة', 'Under Review'],
+
+  // PT Tab
+  ['🏋️ البرايفت — العقود المصروفة', '🏋️ Private PT — Paid Packages'],
+  ['الاسم', 'Client'],
+  ['السيشن', 'Sessions'],
+  ['المدفوع', 'Paid'],
+  ['النسبة (العمولة)', 'Commission'],
+  ['لا توجد عقود برايفت مصروفة لك خلال هذا الشهر حتى الآن.', 'No paid PT packages for you this month yet.'],
+  ['👥 عملائي الساريين وقاربت على الانتهاء', '👥 My Active & Expiring Clients'],
+  ['العميل', 'Client'],
+  ['الحصص', 'Sessions'],
+  ['الانتهاء', 'Expiry'],
+  ['الحالة', 'Status'],
+  ['لا توجد باقات سارية مسجلة حالياً.', 'No active PT packages right now.'],
+  ['حصة', 'sessions'],
+  ['باقي', 'left'],
+  ['ساري', 'Active'],
+  ['قارب على الانتهاء', 'Expiring Soon'],
+
+  // Requests Tab
+  ['تقديم الطلبات عبر التطبيق مغلق حالياً من قِبل الإدارة.', 'Submitting requests via the app is currently disabled by Admin.'],
+  ['📝 تقديم طلب جديد للإدارة', '📝 Submit New Request'],
+  ['نوع الطلب', 'Request Type'],
+  ['⏰ إذن تأخير', '⏰ Late Arrival Permit'],
+  ['🚪 إذن انصراف مبكر', '🚪 Early Leave Permit'],
+  ['🏖️ إجازة شهرية (من الرصيد)', '🏖️ Monthly Leave (From Balance)'],
+  ['💰 طلب سلفة مالية', '💰 Salary Advance / Loan'],
+  ['المدة المطلوبة (بالدقائق)', 'Requested Duration (minutes)'],
+  ['المبلغ المطلوب (ج.م)', 'Requested Amount (EGP)'],
+  ['مثال: 500', 'e.g. 500'],
+  ['السبب / التفاصيل', 'Reason / Details'],
+  ['اكتب سبب الطلب بوضوح...', 'Write the reason clearly...'],
+  ['📤 إرسال الطلب للإدارة', '📤 Send Request to Admin'],
+  ['اكتب سبب الطلب أولاً', 'Please enter a reason first'],
+  ['✅ تم رفع طلبك مباشرة إلى السيستم وإرسال إشعار للإدارة!', '✅ Request submitted directly to HR & Admin notified!'],
+  ['✅ تم تجهيز الطلب — أرسله على واتساب الإدارة ليتم اعتماده بضغطة زر', '✅ Request ready — send it on Admin WhatsApp for 1-tap approval'],
+
+  // GPS & Check-in Tab
+  ['📸 الحضور بالصورة الحية + GPS', '📸 Live Selfie + GPS Check-in'],
+  ['⚠️ أنت فاتح التطبيق من داخل واتساب/فيسبوك — لعمل الـ GPS بدون مشاكل افتح الرابط في', '⚠️ Opened inside WhatsApp/Facebook — for smooth GPS open the link in'],
+  ['📴 وضع الأوفلاين نشط — بصمتك تتحفظ على موبايلك بوقتها الحقيقي وتترفع تلقائياً أول ما النت يرجع', '📴 Offline mode active — your punch is saved with exact time and will auto-upload when online'],
+  ['بصمة محفوظة بانتظار الرفع التلقائي فور اتصال الإنترنت', 'saved punch(es) waiting to auto-upload when online'],
+  ['✅ موقعك مؤكد داخل نطاق النادي', '✅ Location verified inside club range'],
+  ['❌ أنت خارج نطاق النادي', '❌ Outside club range'],
+  ['— لو داخل النادي اضغط «تحديث موقعي»', '— if inside the club, tap "Refresh Location"'],
+  ['إشارة GPS قوية', 'Strong GPS Signal'],
+  ['إشارة شبكة/واي فاي داخلية', 'Indoor Wi-Fi / Network Signal'],
+  ['إشارة داخلية/شبكة', 'Indoor/Network Signal'],
+  ['إشارة قوية', 'Strong Signal'],
+  ['جاري تحديد موقعك عبر GPS (إشارة قوية أو داخلية — النطاق:', 'Locating via GPS (strong or indoor signal — range:'],
+  ['جاري التقاط إشارة الـ GPS...', 'Acquiring GPS signal...'],
+  ['الإشارة ضعيفة — جاري الالتقاط عبر الشبكة والواي فاي...', 'Weak GPS — switching to Wi-Fi / Network location...'],
+  ['📍 تحديث موقعي الحالي (إشارة قوية / ضعيفة)', '📍 Refresh My Location (Strong / Weak Signal)'],
+  ['📸 التقاط صورة سيلفي حية (كاميرا أمامية)', '📸 Take Live Selfie (Front Camera)'],
+  ['🟢 تسجيل دخول', '🟢 Check In'],
+  ['🔴 تسجيل خروج', '🔴 Check Out'],
+  ['🕒 آخر بصماتك من التطبيق', '🕒 Your Recent App Punches'],
+  ['لم تسجل أي بصمة من التطبيق بعد.', 'No app punches recorded yet.'],
+  ['✅ وصلت للـ HR', '✅ Synced to HR'],
+  ['⏳ محفوظة أوفلاين', '⏳ Saved Offline'],
+  ['✅ متزامن', '✅ Synced'],
+  ['معلّق', 'Pending'],
+  ['🟢 دخول', '🟢 Check-in'],
+  ['🔴 خروج', '🔴 Check-out'],
+  ['الساعة', 'at'],
+  ['📶 قوي •', '📶 Strong •'],
+  ['📡 شبكة •', '📡 Network •'],
+  ['⚠️ تعذّر التحديد', '⚠️ Location Error'],
+  ['⏳ جاري التحديد...', '⏳ Locating...'],
+  ['دقة ±', 'Accuracy ±'],
+  ['من أصل', 'of'],
+  ['المسموح', 'allowed'],
+  ['مفتوح', 'Open'],
+  ['جهازك أو المتصفح لا يدعم تحديد الموقع (GPS)', 'Your device/browser does not support GPS'],
+  ['جهازك لا يدعم الـ GPS', 'GPS not supported on this device'],
+  ['تم حظر إذن الموقع في Safari — من إعدادات الآيفون ← الخصوصية ← خدمات الموقع ← مواقع Safari ← اختر «أثناء الاستخدام» وفعّل «الموقع الدقيق»', 'Location blocked in Safari — iPhone Settings → Privacy → Location Services → Safari Websites → choose "While Using" & enable "Precise Location"'],
+  ['تم حظر إذن الموقع في المتصفح — اضغط علامة القفل بجانب الرابط أعلى الشاشة ← الأذونات ← الموقع ← سماح', 'Location blocked in browser — tap the lock icon next to the URL → Permissions → Location → Allow'],
+  ['إشارة الـ GPS ضعيفة داخل المكان — تأكد من تشغيل الـ GPS والواي فاي ثم اضغط «تحديث موقعي»', 'Weak indoor GPS signal — enable GPS & Wi-Fi then tap "Refresh My Location"'],
+  ['تعذّر تحديد الموقع حالياً — اضغط «تحديث موقعي» للمحاولة مرة أخرى', 'Could not get location — tap "Refresh My Location" to retry'],
+  ['🔒 اسمح للمتصفح بالوصول للموقع من الإعدادات', '🔒 Allow Location access in browser settings'],
+  ['📡 إشارة الموقع ضعيفة — اضغط تحديث مرة أخرى', '📡 Weak signal — tap Refresh again'],
+  ['📍 جاري تحديد موقعك (إشارة قوية أو داخلية)...', '📍 Locating you (strong or indoor signal)...'],
+  ['📍 تم تحديد موقعك', '📍 Location locked'],
+  ['📸 تم التقاط صورة السيلفي بنجاح', '📸 Live selfie captured'],
+  ['📍 اضغط «تحديد موقعي (GPS)» أولاً قبل تسجيل البصمة', '📍 Tap "Refresh My Location" first before checking in'],
+  ['📸 التقط صورة سيلفي حية أولاً قبل تسجيل البصمة', '📸 Take a live selfie first before checking in'],
+  ['— لا يمكن تسجيل البصمة', '— cannot record punch'],
+  ['✅ تم تسجيل بصمة الدخول', '✅ Check-in recorded'],
+  ['✅ تم تسجيل بصمة الخروج', '✅ Check-out recorded'],
+  ['وإرسالها تلقائياً للـ HR', '& auto-synced to HR'],
+  ['💾 تم حفظ بصمة الدخول', '💾 Check-in saved'],
+  ['💾 تم حفظ بصمة الخروج', '💾 Check-out saved'],
+  ['أوفلاين — ستُرفع تلقائياً فور توفر الإنترنت', 'offline — will auto-upload once online'],
+  ['بصمة معلّقة تلقائياً إلى برنامج الـ HR', 'pending punch(es) auto-uploaded to HR'],
+  ['✅ تم رفع', '✅ Uploaded'],
+
+  // Coach Admin Tab
+  ['⚖️ الجزاءات المسجلة (دورة', '⚖️ Recorded Penalties (Cycle'],
+  ['لا توجد جزاءات مسجلة عليك خلال هذه الدورة — استمر! 💪', 'No penalties recorded for you this cycle — keep it up! 💪'],
+  ['لا توجد ملاحظات أو لفت نظر مسجلة لك خلال هذه الدورة.', 'No notices recorded for you this cycle.'],
+  ['📋 طلباتي للإدارة', '📋 My Requests'],
+  ['+ طلب إجازة/إذن/سلفة', '+ Leave / Permit / Loan'],
+  ['👁️ تم تسجيل اطلاعك وإبلاغ الإدارة', '👁️ Acknowledged & Admin notified'],
+
+  // Manager Mode
+  ['🟢 في الشيفت', '🟢 In Shift'],
+  ['🔴 انتهى الشيفت', '🔴 Shift Ended'],
+  ['🔴 انتهى', '🔴 Ended'],
+  ['🟡 إجازة/لم يبصم', '🟡 Leave / Absent'],
+  ['🟡 إجازة', '🟡 Leave'],
+  ['🟡 لم يبصم', '🟡 No Punch'],
+  ['إجازة معتمدة', 'Approved Leave'],
+  ['لم يسجل بصمة', 'No punch yet'],
+  ['⚡ إجراء سريع لـ:', '⚡ Quick Action for:'],
+  ['✖ إغلاق', '✖ Close'],
+  ['⚖️ إرسال جزاء', '⚖️ Send Penalty'],
+  ['📌 لفت نظر / إشادة', '📌 Notice / Praise'],
+  ['اختر مدة الجزاء (تُخصم تلقائياً في الـ HR)', 'Select Penalty Duration (auto-deducted in HR)'],
+  ['التاريخ (يتسجل أوتوماتيك على دورته)', 'Date (auto-assigned to its cycle)'],
+  ['سبب الجزاء', 'Penalty Reason'],
+  ['اكتب سبب الجزاء بوضوح (يظهر للكابتن وفي الـ HR)...', 'Write penalty reason clearly (visible to coach & HR)...'],
+  ['النوع', 'Type'],
+  ['بند الـ KPI المرتبط', 'Linked KPI Item'],
+  ['عام / الالتزام والسلوك', 'General / Commitment & Behavior'],
+  ['السبب والتفاصيل', 'Reason & Details'],
+  ['اكتب السبب بوضوح لتوثيقه في قصة الشهر والـ KPI...', 'Write reason clearly for Monthly Story & KPI...'],
+  ['📤 إرسال لقصة', '📤 Send to Story of'],
+  ['⚖️ اعتماد وإرسال الجزاء', '⚖️ Confirm & Send Penalty'],
+  ['👥 الكباتن اليوم', '👥 Team Today'],
+  ['عرض الكل', 'Show All'],
+  ['اضغط على أي كابتن لإرسال جزاء أو لفت نظر', 'Tap any coach to send a penalty or notice'],
+  ['لا يوجد كباتن في هذا الفلتر', 'No coaches match this filter'],
+  ['⚖️ الحالات الإدارية والجزاءات', '⚖️ Admin, Requests & Penalties'],
+  ['طلب معلّق', 'Pending'],
+  ['📋 طلبات الإجازات', '📋 Leave Requests'],
+  ['⚖️ الجزاءات ولفت النظر', '⚖️ Penalties & Notices'],
+  ['⏳ المعلّقة', '⏳ Pending'],
+  ['📚 الكل', '📚 All'],
+  ['✅ موافقة', '✅ Approve'],
+  ['❌ رفض', '❌ Reject'],
+  ['القرار:', 'Decision:'],
+  ['لا توجد طلبات في هذه القائمة حالياً', 'No requests in this list right now'],
+  ['🟢 المفتوحة قبل القبض', '🟢 Open Before Payroll'],
+  ['📚 الدورات السابقة', '📚 Past Approved Cycles'],
+  ['كل الكباتن', 'All Coaches'],
+  ['👁️ اطلع عليها الكابتن', '👁️ Seen by Coach'],
+  ['⏳ لم يطلع بعد', '⏳ Not seen yet'],
+  ['لا توجد جزاءات أو ملاحظات في هذه الدورة بعد', 'No penalties or notices in this section yet'],
+  ['📊 ملخص الحضور والانصراف', '📊 Daily Attendance Summary'],
+  ['الكابتن', 'Coach'],
+  ['المواعيد', 'Times'],
+  ['📋 نسخ الملخص', '📋 Copy Summary'],
+  ['💬 إرسال واتساب', '💬 Share WhatsApp'],
+  ['📋 تم نسخ ملخص اليوم', '📋 Daily summary copied'],
+  ['تعذر النسخ', 'Copy failed'],
+  ['☁️ تم الحفظ بالسحابة:', '☁️ Saved to cloud:'],
+  ['❌ تعذر الإرسال للسحابة:', '❌ Cloud upload failed:'],
+  ['❌ رابط Firebase غير مضبوط في الـ HR', '❌ Firebase URL not configured in HR'],
+  ['اختر الكابتن أولاً', 'Select a coach first'],
+  ['اكتب السبب أولاً', 'Enter a reason first'],
+
+  // KPI Axes & Items
+  ['المحور الأول: الالتزام', 'Axis 1: Commitment'],
+  ['المحور الثاني: الشخصية والسلوك', 'Axis 2: Personality & Behavior'],
+  ['المحور الثالث: الأداء الفني', 'Axis 3: Technical Performance'],
+  ['جزاء إداري / خصم أيام', 'Admin Penalty / Days Deduction'],
+  ['السلوك والتفاعل مع الفريق', 'Teamwork & Behavior'],
+  ['السلوك مع العملاء', 'Client Interaction'],
+  ['الأداء على الـ Floor', 'Floor Performance'],
+  ['الالتزام', 'Commitment'],
+  ['المواعيد', 'Punctuality'],
+  ['الأذونات', 'Permits'],
+  ['المظهر', 'Appearance'],
+
+  // Short shared words (placed last so longer phrases match first)
+  ['⚖️ جزاء', '⚖️ Penalty'],
+  ['⚖️ خصم', '⚖️ Deduction'],
+  ['ربع يوم', '0.25 Day'],
+  ['نص يوم', '0.5 Day'],
+  ['يوم كامل', '1 Full Day'],
+  ['يومين', '2 Days'],
+  ['3 أيام', '3 Days'],
+  ['📅 دورة', '📅 Cycle'],
+  ['دورة', 'Cycle'],
+  ['قيد الانتظار', 'Pending'],
+  ['مقبول', 'Approved'],
+  ['مرفوض', 'Rejected'],
+  ['إجراء', 'Action'],
+  ['لديك', 'You have'],
+  ['دخول ', 'In '],
+  ['متر', 'm'],
+  ['ج.م', 'EGP'],
+  [' يوم', ' d'],
+  ['يوم', 'Day'],
+  [' د', 'm'],
+  [' م)', ' m)'],
+  ['م)', 'm)'],
+  [' م', ' m'],
+  ['عام', 'General']
+].sort((a, b) => b[0].length - a[0].length);
+
+function translateTextToEn(str) {
+  if (APP_LANG !== 'en' || typeof str !== 'string' || !/[\u0600-\u06FF]/.test(str)) return str;
+  let out = str;
+  for (let i = 0; i < EN_DICT.length; i++) {
+    const ar = EN_DICT[i][0];
+    if (out.indexOf(ar) !== -1) {
+      out = out.split(ar).join(EN_DICT[i][1]);
+    }
+  }
+  return out;
+}
+
+function applyLangDirection() {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = APP_LANG === 'en' ? 'en' : 'ar';
+  document.documentElement.dir = APP_LANG === 'en' ? 'ltr' : 'rtl';
+  document.title = APP_LANG === 'en' ? 'Fit & Lift Coach — Coach Portal' : 'Fit & Lift Coach — بوابة الكباتن';
+}
+
+function applyDomTranslation(root) {
+  if (APP_LANG !== 'en' || !root || typeof document === 'undefined' || !document.createTreeWalker) return;
+  try {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && /[\u0600-\u06FF]/.test(node.nodeValue)) {
+        node.nodeValue = translateTextToEn(node.nodeValue);
+      }
+    }
+    const attrs = root.querySelectorAll('[placeholder],[title],optgroup[label]');
+    attrs.forEach(el => {
+      if (el.hasAttribute('placeholder')) el.setAttribute('placeholder', translateTextToEn(el.getAttribute('placeholder')));
+      if (el.hasAttribute('title')) el.setAttribute('title', translateTextToEn(el.getAttribute('title')));
+      if (el.tagName === 'OPTGROUP' && el.hasAttribute('label')) el.setAttribute('label', translateTextToEn(el.getAttribute('label')));
+    });
+  } catch (e) {}
+}
+
+function toggleAppLang(forceLang) {
+  APP_LANG = forceLang ? (forceLang === 'en' ? 'en' : 'ar') : (APP_LANG === 'en' ? 'ar' : 'en');
+  try { localStorage.setItem(LANG_KEY, APP_LANG); } catch (e) {}
+  applyLangDirection();
+  render();
+  showToast(APP_LANG === 'en' ? '🌐 Language switched to English' : '🌐 تم تحويل اللغة إلى العربية');
+}
+
+function langToggleBtnHtml(fullLabel = false) {
+  const lbl = fullLabel
+    ? (APP_LANG === 'en' ? '🌐 عربي' : '🌐 English')
+    : (APP_LANG === 'en' ? 'عربي' : 'EN');
+  return `<button type="button" class="btn btn-sm" onclick="toggleAppLang()" title="${APP_LANG === 'en' ? 'التبديل للعربية' : 'Switch to English'}" style="font-weight:800;min-width:${fullLabel ? '88px' : '40px'}">${lbl}</button>`;
+}
+
 let CONFIG = loadConfig();
 let _MGR_REQUESTS = [];
 let _MGR_NOTICES = [];
@@ -251,7 +604,7 @@ function saveConfig() {
 function showToast(msg) {
   const t = document.getElementById('toast');
   if (!t) return;
-  t.textContent = msg;
+  t.textContent = APP_LANG === 'en' ? translateTextToEn(String(msg || '')) : msg;
   t.style.display = 'block';
   clearTimeout(window._tt);
   window._tt = setTimeout(() => { t.style.display = 'none'; }, 3500);
@@ -580,14 +933,15 @@ function renderLogin() {
   return `
     <div style="margin-top:26px">
       <div class="card" style="text-align:center;padding:24px 18px">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:6px">${langToggleBtnHtml(true)}</div>
         <div class="logo-box" style="width:64px;height:64px;margin:0 auto 12px;border-radius:18px">
           <span class="fl" style="font-size:24px">FL</span>
           <span class="sub" style="font-size:10px">COACH</span>
         </div>
-        <h2 style="margin:0 0 4px;font-size:20px">تطبيق كباتن Fit &amp; Lift <span class="badge b-green" style="font-size:10px">v1.8.1</span></h2>
+        <h2 style="margin:0 0 4px;font-size:20px">تطبيق كباتن Fit &amp; Lift <span class="badge b-green" style="font-size:10px">v1.8.3</span></h2>
         <div class="muted" style="margin-bottom:16px">سجّل دخولك بكود الـ PIN الخاص بك لمتابعة بياناتك وطلباتك</div>
 
-        <div style="text-align:right">
+        <div style="text-align:${APP_LANG==='en'?'left':'right'}">
           ${!CONFIG.gistId && !CONFIG.firebaseUrl ? `
             <label class="label">كود ربط النادي (Gist ID)</label>
             <input id="in-gist" class="input" dir="ltr" placeholder="الصق كود الربط من الإدارة" value="${esc(CONFIG.gistId)}">
@@ -1738,7 +2092,8 @@ function renderCoachAdminTab() {
     ` : ''}`;
 }
 
-function render() {
+function render() { applyLangDirection(); _renderInner(); applyDomTranslation(document.getElementById('app')); }
+function _renderInner() {
   const root = document.getElementById('root');
   if (!COACH_DATA) {
     root.innerHTML = renderLogin();
@@ -1761,6 +2116,7 @@ function render() {
           </div>
         </div>
         <div style="display:flex;gap:6px">
+          ${langToggleBtnHtml(false)}
           <button class="btn btn-sm" onclick="loginAndSync(false)" title="تحديث مباشر">🔄</button>
           <button class="btn btn-sm" onclick="logoutCoach()" title="تسجيل خروج">🚪</button>
         </div>
@@ -1802,6 +2158,7 @@ function render() {
         </div>
       </div>
       <div style="display:flex;gap:6px">
+        ${langToggleBtnHtml(false)}
         <button class="btn btn-sm" onclick="loginAndSync(false)" title="تحديث من الـ HR">🔄</button>
         <button class="btn btn-sm" onclick="logoutCoach()" title="تسجيل خروج">🚪</button>
       </div>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fl-coach-pwa-v1.8.1';
+const CACHE_NAME = 'fl-coach-pwa-v1.8.3';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -16,30 +16,64 @@ self.addEventListener('activate', event => {
   );
 });
 
+function fetchWithTimeout(req, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    fetch(req).then(res => {
+      clearTimeout(timer);
+      resolve(res);
+    }).catch(err => {
+      clearTimeout(timer);
+      reject(err);
+    });
+  });
+}
+
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Always bypass cache for live Firebase / GitHub Gist API calls
-  if (url.hostname.includes('firebaseio.com') || url.hostname.includes('firebasedatabase.app') || url.hostname.includes('github')) {
+
+  // Bypass cache ONLY for live API calls (Firebase & GitHub Gist API) — NEVER bypass github.io app shell!
+  if (
+    url.hostname.includes('firebaseio.com') ||
+    url.hostname.includes('firebasedatabase.app') ||
+    url.hostname === 'api.github.com' ||
+    url.hostname.includes('githubusercontent.com')
+  ) {
     return;
   }
-  // Network-First for HTML/navigation so updates load immediately without double-refresh
+
+  // Only handle same-origin app assets
+  if (url.origin !== self.location.origin) return;
+
+  // Navigation / HTML shell (including personal ?g=...&c=... links):
+  // Try network with 2.5s fast timeout so updates arrive immediately when online,
+  // and open INSTANTLY from offline cache when there is no internet or weak signal!
   if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
     event.respondWith(
-      fetch(req).then(res => {
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then(c => c.put(req, clone)).catch(() => {});
+      fetchWithTimeout(req, 2500).then(res => {
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put('./index.html', clone)).catch(() => {});
+        }
         return res;
-      }).catch(() => caches.match(req).then(r => r || caches.match('./index.html')))
+      }).catch(() =>
+        caches.match('./index.html', { ignoreSearch: true })
+          .then(r => r || caches.match('./', { ignoreSearch: true }))
+          .then(r => r || caches.match(req, { ignoreSearch: true }))
+      )
     );
     return;
   }
+
   // Cache-First for static icons/manifest
   event.respondWith(
-    caches.match(req).then(cached => cached || fetch(req).then(res => {
-      const clone = res.clone();
-      caches.open(CACHE_NAME).then(c => c.put(req, clone)).catch(() => {});
+    caches.match(req, { ignoreSearch: true }).then(cached => cached || fetch(req).then(res => {
+      if (res && res.ok) {
+        const clone = res.clone();
+        caches.open(CACHE_NAME).then(c => c.put(req, clone)).catch(() => {});
+      }
       return res;
     }))
   );
