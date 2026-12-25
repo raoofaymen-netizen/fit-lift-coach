@@ -143,7 +143,7 @@ function getLocalDateStr(d = new Date()) {
   const dt = (d instanceof Date) ? d : new Date(d);
   return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
 }
-const APP_VERSION = '1.8.3';
+const APP_VERSION = '1.8.4';
 const LANG_KEY = 'FIT_LIFT_COACH_LANG_V1';
 let APP_LANG = (function() {
   try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar'; } catch (e) { return 'ar'; }
@@ -151,6 +151,16 @@ let APP_LANG = (function() {
 
 const EN_DICT = [
   // Login & Sync
+  ['المدير العام (الأونر)', 'General Manager (Owner)'],
+  ['فرع طوخ', 'Toukh Branch'],
+  ['اضغط على أي كابتن لإجراء سريع', 'Tap any coach for quick action'],
+  ['الكباتن اليوم', 'Team Today'],
+  ['انتهى الشيفت', 'Shift Ended'],
+  ['في الشيفت', 'In Shift'],
+  ['إجازة/لم يبصم', 'Leave / No Punch'],
+  ['لم يبصم', 'No Punch'],
+  ['انتهى', 'Ended'],
+  ['إجازة', 'Leave'],
   ['تطبيق كباتن Fit & Lift', 'Fit & Lift Coach App'],
   ['سجّل دخولك بكود الـ PIN الخاص بك لمتابعة بياناتك وطلباتك', 'Sign in with your PIN to track your attendance, payslip & requests'],
   ['كود ربط النادي (Gist ID)', 'Club Sync Code (Gist ID)'],
@@ -938,7 +948,7 @@ function renderLogin() {
           <span class="fl" style="font-size:24px">FL</span>
           <span class="sub" style="font-size:10px">COACH</span>
         </div>
-        <h2 style="margin:0 0 4px;font-size:20px">تطبيق كباتن Fit &amp; Lift <span class="badge b-green" style="font-size:10px">v1.8.3</span></h2>
+        <h2 style="margin:0 0 4px;font-size:20px">تطبيق كباتن Fit &amp; Lift <span class="badge b-green" style="font-size:10px">v1.8.4</span></h2>
         <div class="muted" style="margin-bottom:16px">سجّل دخولك بكود الـ PIN الخاص بك لمتابعة بياناتك وطلباتك</div>
 
         <div style="text-align:${APP_LANG==='en'?'left':'right'}">
@@ -2092,7 +2102,7 @@ function renderCoachAdminTab() {
     ` : ''}`;
 }
 
-function render() { applyLangDirection(); _renderInner(); applyDomTranslation(document.getElementById('app')); }
+function render() { applyLangDirection(); _renderInner(); applyDomTranslation(document.getElementById('root')); }
 function _renderInner() {
   const root = document.getElementById('root');
   if (!COACH_DATA) {
