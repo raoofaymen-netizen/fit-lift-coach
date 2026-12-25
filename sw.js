@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fl-coach-pwa-v1.8.4';
+const CACHE_NAME = 'fl-coach-pwa-v1.8.5';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -39,7 +39,8 @@ self.addEventListener('fetch', event => {
     url.hostname.includes('firebaseio.com') ||
     url.hostname.includes('firebasedatabase.app') ||
     url.hostname === 'api.github.com' ||
-    url.hostname.includes('githubusercontent.com')
+    url.hostname.includes('githubusercontent.com') ||
+    url.hostname === 'translate.googleapis.com'
   ) {
     return;
   }

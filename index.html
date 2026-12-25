@@ -143,7 +143,7 @@ function getLocalDateStr(d = new Date()) {
   const dt = (d instanceof Date) ? d : new Date(d);
   return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
 }
-const APP_VERSION = '1.8.4';
+const APP_VERSION = '1.8.5';
 const LANG_KEY = 'FIT_LIFT_COACH_LANG_V1';
 let APP_LANG = (function() {
   try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar'; } catch (e) { return 'ar'; }
@@ -151,6 +151,35 @@ let APP_LANG = (function() {
 
 const EN_DICT = [
   // Login & Sync
+  ['⏳ لم يقرأها الكابتن بعد', '⏳ Not read by coach yet'],
+  ['لم يقرأها الكابتن بعد', 'Not read by coach yet'],
+  ['تمت الموافقة من موبايل المدير', 'Approved from Manager mobile'],
+  ['تم الرفض من الإدارة', 'Rejected by Admin'],
+  ['المدير (موبايل)', 'Manager (Mobile)'],
+  ['مبصمتش خروج', 'Did not check out'],
+  ['مبصمتش دخول', 'Did not check in'],
+  ['مابصمتش خروج', 'Did not check out'],
+  ['مابصمتش دخول', 'Did not check in'],
+  ['لم يبصم خروج', 'Did not check out'],
+  ['لم يبصم دخول', 'Did not check in'],
+  ['نسيت ابصم خروج', 'Forgot to check out'],
+  ['نسيت ابصم دخول', 'Forgot to check in'],
+  ['نسي يبصم خروج', 'Forgot to check out'],
+  ['نسي يبصم دخول', 'Forgot to check in'],
+  ['بصمة خروج', 'Check-out punch'],
+  ['بصمة دخول', 'Check-in punch'],
+  ['تأخير عن الشيفت', 'Late for shift'],
+  ['تأخير عن العمل', 'Late for work'],
+  ['غياب بدون إذن', 'Unexcused absence'],
+  ['غياب بدون اذن', 'Unexcused absence'],
+  ['انصراف مبكر بدون إذن', 'Unexcused early leave'],
+  ['ظروف شخصية', 'Personal reasons'],
+  ['ظرف شخصي', 'Personal reason'],
+  ['ظروف عائلية', 'Family reasons'],
+  ['ظرف طارئ', 'Emergency'],
+  ['إجازة مرضية', 'Sick leave'],
+  ['اجازة مرضية', 'Sick leave'],
+  ['مخالفة زي', 'Uniform violation'],
   ['المدير العام (الأونر)', 'General Manager (Owner)'],
   ['فرع طوخ', 'Toukh Branch'],
   ['اضغط على أي كابتن لإجراء سريع', 'Tap any coach for quick action'],
@@ -473,21 +502,154 @@ function applyLangDirection() {
   document.title = APP_LANG === 'en' ? 'Fit & Lift Coach — Coach Portal' : 'Fit & Lift Coach — بوابة الكباتن';
 }
 
+
+const AR_NAME_MAP = {
+  'محمد': 'Mohamed', 'احمد': 'Ahmed', 'أحمد': 'Ahmed', 'محمود': 'Mahmoud', 'مصطفى': 'Mostafa', 'مصطفي': 'Mostafa',
+  'حازم': 'Hazem', 'النمر': 'El-Nemr', 'عاطف': 'Atef', 'رمضان': 'Ramadan', 'عصر': 'Asr',
+  'عبدالراضي': 'Abdelrady', 'الراضي': 'El-Rady', 'اسراء': 'Esraa', 'إسراء': 'Esraa', 'صفوت': 'Safwat',
+  'روضة': 'Rawda', 'روضه': 'Rawda', 'حلمي': 'Helmy', 'حلمى': 'Helmy', 'ليلى': 'Laila', 'ليلي': 'Laila',
+  'ايمن': 'Ayman', 'أيمن': 'Ayman', 'كريم': 'Karim', 'عمر': 'Omar', 'عمرو': 'Amr', 'يوسف': 'Youssef',
+  'خالد': 'Khaled', 'طارق': 'Tarek', 'علي': 'Ali', 'على': 'Ali', 'حسن': 'Hassan', 'حسين': 'Hussein',
+  'ابراهيم': 'Ibrahim', 'إبراهيم': 'Ibrahim', 'اسلام': 'Islam', 'إسلام': 'Islam', 'شريف': 'Sherif',
+  'هشام': 'Hesham', 'ياسر': 'Yasser', 'وائل': 'Wael', 'تامر': 'Tamer', 'عادل': 'Adel', 'جمال': 'Gamal',
+  'ماجد': 'Maged', 'رامي': 'Ramy', 'رامى': 'Ramy', 'شادي': 'Shady', 'وليد': 'Walid', 'باسم': 'Bassem',
+  'هاني': 'Hany', 'هانى': 'Hany', 'سامح': 'Sameh', 'عماد': 'Emad', 'اشرف': 'Ashraf', 'أشرف': 'Ashraf',
+  'مجدي': 'Magdy', 'نبيل': 'Nabil', 'سعيد': 'Saeed', 'ناصر': 'Nasser', 'صلاح': 'Salah', 'فتحي': 'Fathy',
+  'سالم': 'Salem', 'منصور': 'Mansour', 'شعبان': 'Shaaban', 'رجب': 'Ragab', 'خميس': 'Khamis', 'جمعة': 'Gomaa',
+  'فرج': 'Farag', 'عوض': 'Awad', 'بدر': 'Badr', 'نصر': 'Nasr', 'دياب': 'Diab', 'شاهين': 'Shaheen',
+  'جاد': 'Gad', 'لطفي': 'Lotfy', 'فوزي': 'Fawzy', 'رشدي': 'Roshdy', 'صبري': 'Sabry', 'حمدي': 'Hamdy',
+  'ممدوح': 'Mamdouh', 'عصام': 'Essam', 'ايهاب': 'Ehab', 'إيهاب': 'Ehab', 'حاتم': 'Hatem', 'يحيى': 'Yehia',
+  'علاء': 'Alaa', 'بهاء': 'Bahaa', 'زياد': 'Ziad', 'بلال': 'Belal', 'معاذ': 'Moaz', 'حمزة': 'Hamza',
+  'سيف': 'Seif', 'ادم': 'Adam', 'آدم': 'Adam', 'مروان': 'Marwan', 'انس': 'Anas', 'أنس': 'Anas',
+  'ادهم': 'Adham', 'أدهم': 'Adham', 'مازن': 'Mazen', 'فارس': 'Fares', 'سيد': 'Sayed', 'السيد': 'El-Sayed',
+  'عبدالله': 'Abdallah', 'عبدالرحمن': 'Abdelrahman', 'عبدالعزيز': 'Abdelaziz', 'عبدالمجيد': 'Abdelmaged',
+  'عبدالحميد': 'Abdelhamid', 'عبدالسلام': 'Abdelsalam', 'عبدالفتاح': 'Abdelfattah', 'عبدالقادر': 'Abdelkader',
+  'عبدالمنعم': 'Abdelmonem', 'عبدالوهاب': 'Abdelwahab', 'عبدالناصر': 'Abdelnasser', 'عبدالغني': 'Abdelghany',
+  'عبد': 'Abdel', 'الدين': 'El-Din', 'الله': 'Allah',
+  'سارة': 'Sara', 'ساره': 'Sara', 'مريم': 'Mariam', 'نور': 'Nour', 'ندى': 'Nada', 'ندي': 'Nada',
+  'اية': 'Aya', 'آية': 'Aya', 'منة': 'Menna', 'منه': 'Menna', 'فاطمة': 'Fatma', 'فاطمه': 'Fatma',
+  'سلمى': 'Salma', 'سلمي': 'Salma', 'ياسمين': 'Yasmine', 'رنا': 'Rana', 'هدير': 'Hadeer', 'دينا': 'Dina',
+  'مي': 'Mai', 'مى': 'Mai', 'نهى': 'Noha', 'هبة': 'Heba', 'هبه': 'Heba', 'ايمان': 'Eman', 'إيمان': 'Eman',
+  'امنية': 'Omnia', 'أمنية': 'Omnia', 'شيماء': 'Shaimaa', 'اميرة': 'Amira', 'أميرة': 'Amira',
+  'سما': 'Sama', 'ملك': 'Malak', 'جنى': 'Jana', 'فرح': 'Farah', 'رحمة': 'Rahma', 'بسملة': 'Basmala',
+  'تسنيم': 'Tasneem', 'هاجر': 'Hagar', 'مروة': 'Marwa', 'مروه': 'Marwa', 'نهال': 'Nehal', 'نرمين': 'Nermeen',
+  'شروق': 'Shorouk', 'غادة': 'Ghada', 'علا': 'Ola', 'ريهام': 'Reham', 'سحر': 'Sahar', 'عبير': 'Abeer',
+  'حنان': 'Hanan', 'امل': 'Amal', 'أمل': 'Amal', 'سهام': 'Seham', 'مها': 'Maha', 'سمر': 'Samar',
+  'تقى': 'Toka', 'خلود': 'Kholoud', 'سعاد': 'Soad', 'نجلاء': 'Naglaa', 'ايناس': 'Enas', 'إيناس': 'Enas',
+  'رضوى': 'Radwa', 'اروى': 'Arwa', 'أروى': 'Arwa', 'دعاء': 'Doaa', 'اسماء': 'Asmaa', 'أسماء': 'Asmaa',
+  'ولاء': 'Walaa', 'وفاء': 'Wafaa', 'صفاء': 'Safaa', 'نوران': 'Nouran', 'نورسين': 'Noursin', 'حبيبة': 'Habiba',
+  'كابتن': 'Cap.', 'رؤوف': 'Raoof'
+};
+
+const AR_CHAR_MAP = {
+  'ا': 'a', 'أ': 'a', 'إ': 'e', 'آ': 'a', 'ب': 'b', 'ت': 't', 'ث': 'th', 'ج': 'g', 'ح': 'h', 'خ': 'kh',
+  'د': 'd', 'ذ': 'z', 'ر': 'r', 'ز': 'z', 'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z',
+  'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'q', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h', 'ة': 'a',
+  'و': 'w', 'ي': 'y', 'ى': 'a', 'ئ': 'e', 'ؤ': 'o', 'ء': ''
+};
+
+function transliterateArabicWord(word) {
+  const clean = word.replace(/[\u064B-\u065F\u0640]/g, '');
+  if (AR_NAME_MAP[clean]) return AR_NAME_MAP[clean];
+  // Handle "ال" prefix (El-...)
+  if (clean.length > 3 && clean.startsWith('ال')) {
+    const rest = clean.slice(2);
+    if (AR_NAME_MAP[rest]) return 'El-' + AR_NAME_MAP[rest];
+  }
+  let res = '';
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (i === 0 && (ch === 'ا' || ch === 'أ')) { res += 'A'; continue; }
+    if (i === 0 && ch === 'إ') { res += 'E'; continue; }
+    res += (AR_CHAR_MAP[ch] !== undefined ? AR_CHAR_MAP[ch] : ch);
+  }
+  if (!res) return word;
+  return res.charAt(0).toUpperCase() + res.slice(1);
+}
+
+function transliterateArabicText(str) {
+  if (!str || !/[\u0600-\u06FF]/.test(str)) return str;
+  return str.replace(/[\u0600-\u06FF]+/g, w => transliterateArabicWord(w));
+}
+
+const FREE_TR_CACHE_KEY = 'FIT_LIFT_FREE_TR_CACHE_V1';
+let _FREE_TR_CACHE = (function() {
+  try { return JSON.parse(localStorage.getItem(FREE_TR_CACHE_KEY) || '{}') || {}; } catch (e) { return {}; }
+})();
+
+function saveFreeTrCache() {
+  try {
+    const keys = Object.keys(_FREE_TR_CACHE);
+    if (keys.length > 250) { keys.slice(0, keys.length - 200).forEach(k => delete _FREE_TR_CACHE[k]); }
+    localStorage.setItem(FREE_TR_CACHE_KEY, JSON.stringify(_FREE_TR_CACHE));
+  } catch (e) {}
+}
+
+function isLikelyPersonName(str) {
+  const words = str.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 4) return false;
+  let known = 0;
+  for (const w of words) {
+    const c = w.replace(/[^\u0600-\u06FF]/g, '');
+    if (c && (AR_NAME_MAP[c] || (c.startsWith('ال') && AR_NAME_MAP[c.slice(2)]))) known++;
+  }
+  return known > 0;
+}
+
+function translateAnyNodeText(originalStr, textNode) {
+  if (APP_LANG !== 'en' || !originalStr || !/[\u0600-\u06FF]/.test(originalStr)) return originalStr;
+  // 1. Apply exact UI + gym phrases dictionary first
+  let out = translateTextToEn(originalStr);
+  if (!/[\u0600-\u06FF]/.test(out)) return out;
+
+  const trimmed = out.trim();
+  // 2. If cached online translation exists, use it immediately
+  if (_FREE_TR_CACHE[trimmed]) return out.replace(trimmed, _FREE_TR_CACHE[trimmed]);
+
+  // 3. If it's a person/coach name (or 1-3 words with known Egyptian name), transliterate cleanly so names stay authentic (e.g., Ahmed El-Nemr)
+  if (isLikelyPersonName(trimmed)) {
+    return transliterateArabicText(out);
+  }
+
+  // 4. For any remaining custom Arabic sentence (e.g. custom notice reason):
+  //    Show phonetic transliteration immediately as instant fallback, and asynchronously fetch clean English translation if online!
+  const instantFallback = transliterateArabicText(out);
+  if (textNode && typeof fetch === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+    const q = trimmed;
+    fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=ar&tl=en&dt=t&q=' + encodeURIComponent(q))
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data || !Array.isArray(data[0])) return;
+        const translated = data[0].map(p => (p && p[0]) || '').join('').trim();
+        if (translated && !/[\u0600-\u06FF]/.test(translated)) {
+          _FREE_TR_CACHE[q] = translated;
+          saveFreeTrCache();
+          if (APP_LANG === 'en' && textNode.parentNode) {
+            textNode.nodeValue = out.replace(q, translated);
+          }
+        }
+      }).catch(() => {});
+  }
+  return instantFallback;
+}
+
 function applyDomTranslation(root) {
   if (APP_LANG !== 'en' || !root || typeof document === 'undefined' || !document.createTreeWalker) return;
   try {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
     let node;
     while ((node = walker.nextNode())) {
+      if (node.parentElement && node.parentElement.closest && node.parentElement.closest('[data-no-translate="1"]')) continue;
       if (node.nodeValue && /[\u0600-\u06FF]/.test(node.nodeValue)) {
-        node.nodeValue = translateTextToEn(node.nodeValue);
+        node.nodeValue = translateAnyNodeText(node.nodeValue, node);
       }
     }
     const attrs = root.querySelectorAll('[placeholder],[title],optgroup[label]');
     attrs.forEach(el => {
-      if (el.hasAttribute('placeholder')) el.setAttribute('placeholder', translateTextToEn(el.getAttribute('placeholder')));
-      if (el.hasAttribute('title')) el.setAttribute('title', translateTextToEn(el.getAttribute('title')));
-      if (el.tagName === 'OPTGROUP' && el.hasAttribute('label')) el.setAttribute('label', translateTextToEn(el.getAttribute('label')));
+      if (el.closest && el.closest('[data-no-translate="1"]')) return;
+      if (el.hasAttribute('placeholder')) el.setAttribute('placeholder', translateAnyNodeText(el.getAttribute('placeholder')));
+      if (el.hasAttribute('title')) el.setAttribute('title', translateAnyNodeText(el.getAttribute('title')));
+      if (el.tagName === 'OPTGROUP' && el.hasAttribute('label')) el.setAttribute('label', translateAnyNodeText(el.getAttribute('label')));
     });
   } catch (e) {}
 }
@@ -504,7 +666,7 @@ function langToggleBtnHtml(fullLabel = false) {
   const lbl = fullLabel
     ? (APP_LANG === 'en' ? '🌐 عربي' : '🌐 English')
     : (APP_LANG === 'en' ? 'عربي' : 'EN');
-  return `<button type="button" class="btn btn-sm" onclick="toggleAppLang()" title="${APP_LANG === 'en' ? 'التبديل للعربية' : 'Switch to English'}" style="font-weight:800;min-width:${fullLabel ? '88px' : '40px'}">${lbl}</button>`;
+  return `<button type="button" data-no-translate="1" class="btn btn-sm" onclick="toggleAppLang()" title="${APP_LANG === 'en' ? 'التبديل للعربية' : 'Switch to English'}" style="font-weight:800;min-width:${fullLabel ? '88px' : '40px'}">${lbl}</button>`;
 }
 
 let CONFIG = loadConfig();
@@ -948,7 +1110,7 @@ function renderLogin() {
           <span class="fl" style="font-size:24px">FL</span>
           <span class="sub" style="font-size:10px">COACH</span>
         </div>
-        <h2 style="margin:0 0 4px;font-size:20px">تطبيق كباتن Fit &amp; Lift <span class="badge b-green" style="font-size:10px">v1.8.4</span></h2>
+        <h2 style="margin:0 0 4px;font-size:20px">تطبيق كباتن Fit &amp; Lift <span class="badge b-green" style="font-size:10px">v1.8.5</span></h2>
         <div class="muted" style="margin-bottom:16px">سجّل دخولك بكود الـ PIN الخاص بك لمتابعة بياناتك وطلباتك</div>
 
         <div style="text-align:${APP_LANG==='en'?'left':'right'}">
