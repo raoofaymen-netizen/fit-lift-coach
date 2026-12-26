@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#10b981">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Fit &amp; Lift Coach — بوابة الكباتن</title>
 <link rel="manifest" href="manifest.json">
@@ -143,7 +142,7 @@ function getLocalDateStr(d = new Date()) {
   const dt = (d instanceof Date) ? d : new Date(d);
   return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
 }
-const APP_VERSION = '1.8.5';
+const APP_VERSION = '1.8.6';
 const LANG_KEY = 'FIT_LIFT_COACH_LANG_V1';
 let APP_LANG = (function() {
   try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar'; } catch (e) { return 'ar'; }
@@ -190,6 +189,9 @@ const EN_DICT = [
   ['لم يبصم', 'No Punch'],
   ['انتهى', 'Ended'],
   ['إجازة', 'Leave'],
+  ['اضغط على «📍 تحديث موقعي الحالي» لتأكيد موقعك داخل النادي', 'Tap "📍 Refresh My Location" to verify your location inside the club'],
+  ['الآيفون حظر الموقع — اضغط أيقونة الإعدادات جنب الرابط أسفل Safari ← إعدادات الموقع ← الموقع ← سماح (Allow)، ثم اضغط «تحديث موقعي»', 'Location blocked on iPhone — tap the settings icon next to the Safari URL bar → Website Settings → Location → Allow, then tap Refresh'],
+  ['🔒 اضغط أيقونة الإعدادات بجانب الرابط ← الموقع ← سماح', '🔒 Tap settings icon next to URL bar → Location → Allow'],
   ['تطبيق كباتن Fit & Lift', 'Fit & Lift Coach App'],
   ['سجّل دخولك بكود الـ PIN الخاص بك لمتابعة بياناتك وطلباتك', 'Sign in with your PIN to track your attendance, payslip & requests'],
   ['كود ربط النادي (Gist ID)', 'Club Sync Code (Gist ID)'],
@@ -894,8 +896,9 @@ async function loginAndSync(silent = false) {
   const gistEl = document.getElementById('in-gist');
   const keyEl = document.getElementById('in-coach-key');
   const pinEl = document.getElementById('in-pin');
-  if (gistEl && gistEl.value.trim()) CONFIG.gistId = gistEl.value.trim();
-  if (keyEl && keyEl.value.trim()) CONFIG.coachKey = keyEl.value.trim();
+  const stripInvis = s => String(s || '').replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\s]+/g, '');
+  if (gistEl && gistEl.value.trim()) CONFIG.gistId = stripInvis(gistEl.value);
+  if (keyEl && keyEl.value.trim()) CONFIG.coachKey = stripInvis(keyEl.value);
   if (pinEl && pinEl.value.trim()) CONFIG.pin = pinEl.value.trim();
   saveConfig();
 
@@ -1110,7 +1113,7 @@ function renderLogin() {
           <span class="fl" style="font-size:24px">FL</span>
           <span class="sub" style="font-size:10px">COACH</span>
         </div>
-        <h2 style="margin:0 0 4px;font-size:20px">تطبيق كباتن Fit &amp; Lift <span class="badge b-green" style="font-size:10px">v1.8.5</span></h2>
+        <h2 style="margin:0 0 4px;font-size:20px">تطبيق كباتن Fit &amp; Lift <span class="badge b-green" style="font-size:10px">v1.8.6</span></h2>
         <div class="muted" style="margin-bottom:16px">سجّل دخولك بكود الـ PIN الخاص بك لمتابعة بياناتك وطلباتك</div>
 
         <div style="text-align:${APP_LANG==='en'?'left':'right'}">
@@ -1531,17 +1534,23 @@ function applyGpsPosition(pos, mode, silent) {
 
 function handleGpsFinalError(err, silent) {
   const code = err && err.code ? Number(err.code) : 0;
+  if (silent && code === 1) {
+    // iOS Safari / WebKit blocks geolocation calls not triggered by a direct button tap
+    _GPS_STATE = { status: 'idle', mode: '', errCode: 0, msg: 'اضغط على «📍 تحديث موقعي الحالي» لتأكيد موقعك داخل النادي' };
+    render();
+    return;
+  }
   let msg = 'تعذّر تحديد الموقع حالياً — اضغط «تحديث موقعي» للمحاولة مرة أخرى';
   if (code === 1) {
     msg = isIosDevice()
-      ? 'تم حظر إذن الموقع في Safari — من إعدادات الآيفون ← الخصوصية ← خدمات الموقع ← مواقع Safari ← اختر «أثناء الاستخدام» وفعّل «الموقع الدقيق»'
+      ? 'الآيفون حظر الموقع — اضغط أيقونة الإعدادات جنب الرابط أسفل Safari ← إعدادات الموقع ← الموقع ← سماح (Allow)، ثم اضغط «تحديث موقعي»'
       : 'تم حظر إذن الموقع في المتصفح — اضغط علامة القفل بجانب الرابط أعلى الشاشة ← الأذونات ← الموقع ← سماح';
   } else if (code === 2 || code === 3) {
     msg = 'إشارة الـ GPS ضعيفة داخل المكان — تأكد من تشغيل الـ GPS والواي فاي ثم اضغط «تحديث موقعي»';
   }
   _GPS_STATE = { status: 'error', mode: '', errCode: code, msg: msg };
   render();
-  if (!silent) showToast(code === 1 ? '🔒 اسمح للمتصفح بالوصول للموقع من الإعدادات' : '📡 إشارة الموقع ضعيفة — اضغط تحديث مرة أخرى');
+  if (!silent) showToast(code === 1 ? '🔒 اضغط أيقونة الإعدادات بجانب الرابط ← الموقع ← سماح' : '📡 إشارة الموقع ضعيفة — اضغط تحديث مرة أخرى');
 }
 
 function refreshLiveGps(silent = false) {
@@ -1738,7 +1747,11 @@ function renderCheckinTab() {
   const gf = (COACH_DATA && COACH_DATA.geofence) || { lat: 30.3532, lng: 31.2010, radiusMeters: 120, requireSelfie: true };
   if (!_LIVE_GPS && !_GPS_AUTO_TRIED) {
     _GPS_AUTO_TRIED = true;
-    setTimeout(() => refreshLiveGps(true), 150);
+    if (isIosDevice()) {
+      _GPS_STATE = { status: 'idle', mode: '', errCode: 0, msg: 'اضغط على «📍 تحديث موقعي الحالي» لتأكيد موقعك داخل النادي' };
+    } else {
+      setTimeout(() => refreshLiveGps(true), 150);
+    }
   }
   const myKey = COACH_DATA && COACH_DATA.coach ? COACH_DATA.coach.key : '';
   const allP = _CACHED_PUNCHES_MEM.length ? _CACHED_PUNCHES_MEM : readLocalPunchesFallback();
@@ -2338,7 +2351,7 @@ function _renderInner() {
     ${body}
     <nav class="bottom-nav">
       <button class="nav-btn ${ACTIVE_TAB==='home'?'active':''}" onclick="ACTIVE_TAB='home';render()"><span class="ico">🏠</span><span>الرئيسية</span></button>
-      ${showCheckinTab ? `<button class="nav-btn ${ACTIVE_TAB==='checkin'?'active':''}" onclick="ACTIVE_TAB='checkin';render()"><span class="ico">📸</span><span>بصمة</span></button>` : ''}
+      ${showCheckinTab ? `<button class="nav-btn ${ACTIVE_TAB==='checkin'?'active':''}" onclick="ACTIVE_TAB='checkin';_GPS_AUTO_TRIED=true;render();if(!_LIVE_GPS)refreshLiveGps(false);"><span class="ico">📸</span><span>بصمة</span></button>` : ''}
       ${vis.showPayroll ? `<button class="nav-btn ${ACTIVE_TAB==='payslip'?'active':''}" onclick="ACTIVE_TAB='payslip';render()"><span class="ico">💰</span><span>الكشف</span></button>` : ''}
       ${showPtTab ? `<button class="nav-btn ${ACTIVE_TAB==='pt'?'active':''}" onclick="ACTIVE_TAB='pt';render()"><span class="ico">🏋️</span><span>البرايفت</span></button>` : ''}
       <button class="nav-btn ${(ACTIVE_TAB==='admin'||ACTIVE_TAB==='req')?'active':''}" onclick="ACTIVE_TAB='admin';render()"><span class="ico">⚖️</span><span>الإدارية${unreadAdmin ? ' (' + unreadAdmin + ')' : ''}</span></button>
