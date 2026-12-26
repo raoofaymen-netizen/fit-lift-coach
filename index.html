@@ -142,7 +142,7 @@ function getLocalDateStr(d = new Date()) {
   const dt = (d instanceof Date) ? d : new Date(d);
   return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
 }
-const APP_VERSION = '1.8.6';
+const APP_VERSION = '1.8.7';
 const LANG_KEY = 'FIT_LIFT_COACH_LANG_V1';
 let APP_LANG = (function() {
   try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar'; } catch (e) { return 'ar'; }
@@ -191,7 +191,7 @@ const EN_DICT = [
   ['إجازة', 'Leave'],
   ['اضغط على «📍 تحديث موقعي الحالي» لتأكيد موقعك داخل النادي', 'Tap "📍 Refresh My Location" to verify your location inside the club'],
   ['الآيفون حظر الموقع — اضغط أيقونة الإعدادات جنب الرابط أسفل Safari ← إعدادات الموقع ← الموقع ← سماح (Allow)، ثم اضغط «تحديث موقعي»', 'Location blocked on iPhone — tap the settings icon next to the Safari URL bar → Website Settings → Location → Allow, then tap Refresh'],
-  ['🔒 اضغط أيقونة الإعدادات بجانب الرابط ← الموقع ← سماح', '🔒 Tap settings icon next to URL bar → Location → Allow'],
+  ['🔒 الموقع محظور — اتبع الخطوات الظاهرة', '🔒 Tap settings icon next to URL bar → Location → Allow'],
   ['تطبيق كباتن Fit & Lift', 'Fit & Lift Coach App'],
   ['سجّل دخولك بكود الـ PIN الخاص بك لمتابعة بياناتك وطلباتك', 'Sign in with your PIN to track your attendance, payslip & requests'],
   ['كود ربط النادي (Gist ID)', 'Club Sync Code (Gist ID)'],
@@ -1113,7 +1113,7 @@ function renderLogin() {
           <span class="fl" style="font-size:24px">FL</span>
           <span class="sub" style="font-size:10px">COACH</span>
         </div>
-        <h2 style="margin:0 0 4px;font-size:20px">تطبيق كباتن Fit &amp; Lift <span class="badge b-green" style="font-size:10px">v1.8.6</span></h2>
+        <h2 style="margin:0 0 4px;font-size:20px">تطبيق كباتن Fit &amp; Lift <span class="badge b-green" style="font-size:10px">v1.8.7</span></h2>
         <div class="muted" style="margin-bottom:16px">سجّل دخولك بكود الـ PIN الخاص بك لمتابعة بياناتك وطلباتك</div>
 
         <div style="text-align:${APP_LANG==='en'?'left':'right'}">
@@ -1502,6 +1502,7 @@ function isGpsInRange(gps, gf) {
 
 function isInAppBrowser() {
   const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+  if (/iPhone|iPad|iPod/i.test(ua) && !/Safari\//.test(ua) && navigator.standalone !== true && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches)) return true;
   return /FBAN|FBAV|Instagram|WhatsApp|Line\/|Snapchat/i.test(ua);
 }
 
@@ -1542,98 +1543,70 @@ function handleGpsFinalError(err, silent) {
   }
   let msg = 'تعذّر تحديد الموقع حالياً — اضغط «تحديث موقعي» للمحاولة مرة أخرى';
   if (code === 1) {
-    msg = isIosDevice()
-      ? 'الآيفون حظر الموقع — اضغط أيقونة الإعدادات جنب الرابط أسفل Safari ← إعدادات الموقع ← الموقع ← سماح (Allow)، ثم اضغط «تحديث موقعي»'
-      : 'تم حظر إذن الموقع في المتصفح — اضغط علامة القفل بجانب الرابط أعلى الشاشة ← الأذونات ← الموقع ← سماح';
+    msg = 'الموبايل مانع الوصول للموقع — اتبع الخطوات دي مرة واحدة:';
   } else if (code === 2 || code === 3) {
     msg = 'إشارة الـ GPS ضعيفة داخل المكان — تأكد من تشغيل الـ GPS والواي فاي ثم اضغط «تحديث موقعي»';
   }
   _GPS_STATE = { status: 'error', mode: '', errCode: code, msg: msg };
   render();
-  if (!silent) showToast(code === 1 ? '🔒 اضغط أيقونة الإعدادات بجانب الرابط ← الموقع ← سماح' : '📡 إشارة الموقع ضعيفة — اضغط تحديث مرة أخرى');
+  if (!silent) showToast(code === 1 ? '🔒 الموقع محظور — اتبع الخطوات الظاهرة' : '📡 إشارة الموقع ضعيفة — اضغط تحديث مرة أخرى');
 }
 
+let _GPS_PENDING = null;
+// مهلة حماية إضافية: آيفون أحياناً لا يرد على طلب الموقع إطلاقاً
+function getGpsOnce(opts) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => rej({ code: 3 }), opts.timeout + 15000);
+    navigator.geolocation.getCurrentPosition(p => { clearTimeout(t); res(p); }, e => { clearTimeout(t); rej(e); }, opts);
+  });
+}
+function watchGpsOnce(ms) {
+  return new Promise((res, rej) => {
+    let id = null;
+    const done = (fn, v) => { clearTimeout(t); if (id != null) navigator.geolocation.clearWatch(id); fn(v); };
+    const t = setTimeout(() => done(rej, { code: 3 }), ms);
+    id = navigator.geolocation.watchPosition(p => done(res, p), e => { if (e.code === 1) done(rej, e); }, { enableHighAccuracy: false, maximumAge: 120000, timeout: ms });
+  });
+}
 function refreshLiveGps(silent = false) {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+  if (!navigator.geolocation) {
     _GPS_STATE = { status: 'error', mode: '', errCode: -1, msg: 'جهازك أو المتصفح لا يدعم تحديد الموقع (GPS)' };
     render();
-    if (!silent) showToast('جهازك لا يدعم الـ GPS');
-    return;
+    return Promise.resolve(false);
   }
-  if (_GPS_WATCH_ID != null) {
-    try { navigator.geolocation.clearWatch(_GPS_WATCH_ID); } catch (e) {}
-    _GPS_WATCH_ID = null;
-  }
-  _GPS_STATE = { status: 'loading', mode: 'high', errCode: 0, msg: 'جاري التقاط إشارة الـ GPS...' };
-  render();
-  if (!silent) showToast('📍 جاري تحديد موقعك (إشارة قوية أو داخلية)...');
-
-  // Stage 1: Try High-Accuracy GPS first (7s) — ideal when signal is strong
-  navigator.geolocation.getCurrentPosition(pos => {
-    applyGpsPosition(pos, 'high', silent);
-  }, err1 => {
-    // If user explicitly denied permission (code 1), no fallback can bypass it — show exact fix immediately
-    if (err1 && Number(err1.code) === 1) {
-      handleGpsFinalError(err1, silent);
-      return;
-    }
-    // Stage 2: Automatic Indoor / Weak-Signal Fallback (Wi-Fi + Cell triangulation, 12s, allows 2-min cached fix)
-    _GPS_STATE = { status: 'loading', mode: 'network', errCode: 0, msg: 'الإشارة ضعيفة — جاري الالتقاط عبر الشبكة والواي فاي...' };
+  if (_GPS_PENDING) return _GPS_PENDING; // منع تداخل الطلبات
+  _GPS_PENDING = (async () => {
+    const high = { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 };
+    const first = getGpsOnce(high); // يُطلب فوراً مع ضغطة الزر
+    _GPS_STATE = { status: 'loading', mode: 'high', errCode: 0, msg: 'جاري التقاط إشارة الـ GPS...' };
     render();
-    navigator.geolocation.getCurrentPosition(pos2 => {
-      applyGpsPosition(pos2, 'network', silent);
-      // Silent background high-accuracy upgrade attempt if signal improves
+    const tries = [['high', () => first], ['network', () => getGpsOnce({ enableHighAccuracy: false, timeout: 12000, maximumAge: 120000 })], ['watch', () => watchGpsOnce(8000)]];
+    let lastErr = null;
+    for (const [mode, run] of tries) {
       try {
-        navigator.geolocation.getCurrentPosition(betterPos => {
-          if (betterPos && betterPos.coords && (!_LIVE_GPS || (betterPos.coords.accuracy || 999) < (_LIVE_GPS.acc || 999))) {
-            applyGpsPosition(betterPos, 'high', true);
-          }
-        }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 });
-      } catch (e) {}
-    }, err2 => {
-      if (err2 && Number(err2.code) === 1) {
-        handleGpsFinalError(err2, silent);
-        return;
-      }
-      // Stage 3: Short watchPosition wake-up (6s) — fixes iOS Safari / Android first-fix stall
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        if (_GPS_WATCH_ID != null) {
-          try { navigator.geolocation.clearWatch(_GPS_WATCH_ID); } catch (e) {}
-          _GPS_WATCH_ID = null;
-        }
-        handleGpsFinalError(err2 || { code: 3 }, silent);
-      }, 6500);
-      try {
-        _GPS_WATCH_ID = navigator.geolocation.watchPosition(pos3 => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          if (_GPS_WATCH_ID != null) {
-            try { navigator.geolocation.clearWatch(_GPS_WATCH_ID); } catch (e) {}
-            _GPS_WATCH_ID = null;
-          }
-          applyGpsPosition(pos3, 'watch', silent);
-        }, err3 => {
-          if (settled) return;
-          if (err3 && Number(err3.code) === 1) {
-            settled = true;
-            clearTimeout(timer);
-            if (_GPS_WATCH_ID != null) {
-              try { navigator.geolocation.clearWatch(_GPS_WATCH_ID); } catch (e) {}
-              _GPS_WATCH_ID = null;
-            }
-            handleGpsFinalError(err3, silent);
-          }
-        }, { enableHighAccuracy: false, maximumAge: 180000, timeout: 6000 });
-      } catch (e) {
-        clearTimeout(timer);
-        handleGpsFinalError(err2 || { code: 2 }, silent);
-      }
-    }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 120000 });
-  }, { enableHighAccuracy: true, timeout: 7000, maximumAge: 30000 });
+        applyGpsPosition(await run(), mode, silent);
+        if (mode !== 'high') getGpsOnce(high).then(p => { if (!_LIVE_GPS || p.coords.accuracy < _LIVE_GPS.acc) applyGpsPosition(p, 'high', true); }).catch(() => {});
+        return true;
+      } catch (e) { lastErr = e; if (e && e.code === 1) break; }
+    }
+    handleGpsFinalError(lastErr, silent);
+    return false;
+  })().finally(() => { _GPS_PENDING = null; });
+  return _GPS_PENDING;
+}
+
+function isStandaloneApp() {
+  return navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+}
+function gpsBlockedHelp() {
+  let steps;
+  if (isInAppBrowser()) steps = ['اضغط ⋯ أو أيقونة البوصلة واختر «فتح في Safari / المتصفح»', 'سجّل من هناك ووافق على طلب الموقع'];
+  else if (isIosDevice()) {
+    steps = ['الإعدادات ← الخصوصية والأمن ← خدمات الموقع: تأكد أنها مفعّلة', 'في نفس الصفحة: «مواقع Safari» ← «أثناء استخدام التطبيق» وفعّل «الموقع الدقيق»'];
+    if (isStandaloneApp()) steps.push('اقفل التطبيق تماماً (اسحبه لأعلى من التطبيقات المفتوحة) وافتحه تاني', 'اضغط «تحديث موقعي» واختر «سماح»', 'لو لسه محظور: افتح رابطك الشخصي في Safari وسجّل منه');
+    else steps.push('الإعدادات ← التطبيقات ← Safari ← الموقع ← «سؤال» أو «سماح»', 'في Safari: زرار إعدادات الصفحة جنب الرابط (aA أو ⋯) ← إعدادات الموقع ← الموقع ← سماح', 'ارجع هنا واضغط «إعادة تحميل» ثم «سماح»');
+  } else steps = ['شغّل الموقع (GPS) من شريط الإشعارات', 'اضغط علامة القفل جنب الرابط ← الأذونات ← الموقع ← سماح', 'لو من أيقونة الشاشة: إعدادات الموبايل ← التطبيقات ← Chrome ← الأذونات ← الموقع ← سماح'];
+  return `<ol style="margin:8px 0;padding-inline-start:20px;line-height:1.8">${steps.map(x => `<li>${x}</li>`).join('')}</ol><button class="btn btn-block" onclick="location.reload()">🔄 إعادة تحميل التطبيق</button>`;
 }
 
 function handleSelfieInput(file) {
@@ -1678,6 +1651,10 @@ async function submitMobilePunch(kind, gpsOverride, selfieOverride) {
 async function _submitMobilePunchInner(kind, gpsOverride, selfieOverride) {
   if (!COACH_DATA || !COACH_DATA.coach || !COACH_DATA.coach.key) return false;
   const gf = COACH_DATA.geofence || { lat: 30.3532, lng: 31.2010, radiusMeters: 120, requireSelfie: true };
+  if (!gpsOverride && Number(gf.radiusMeters || 0) > 0 && (!_LIVE_GPS || Date.now() - _LIVE_GPS.ts > 180000 || !isGpsInRange(_LIVE_GPS, gf))) {
+    _LIVE_GPS = null;
+    if (!(await refreshLiveGps(false))) return false;
+  }
   const gps = gpsOverride || _LIVE_GPS;
   const photo = selfieOverride !== undefined ? selfieOverride : _LIVE_SELFIE_DATA;
 
@@ -1749,6 +1726,7 @@ function renderCheckinTab() {
     _GPS_AUTO_TRIED = true;
     if (isIosDevice()) {
       _GPS_STATE = { status: 'idle', mode: '', errCode: 0, msg: 'اضغط على «📍 تحديث موقعي الحالي» لتأكيد موقعك داخل النادي' };
+      if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') refreshLiveGps(true); }).catch(() => {});
     } else {
       setTimeout(() => refreshLiveGps(true), 150);
     }
@@ -1778,7 +1756,7 @@ function renderCheckinTab() {
     }
   } else if (_GPS_STATE.status === 'error') {
     gpsBoxClass = 'alert-danger';
-    gpsBoxHtml = `⚠️ ${esc(_GPS_STATE.msg)}`;
+    gpsBoxHtml = `⚠️ ${esc(_GPS_STATE.msg)}` + (_GPS_STATE.errCode === 1 ? gpsBlockedHelp() : '');
   }
 
   return `
@@ -2364,6 +2342,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
   navigator.serviceWorker.register('./sw.js').then(reg => {
     try { reg.update(); } catch (e) {}
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
   }).catch(() => {});
 }
 

@@ -1,10 +1,10 @@
-const CACHE_NAME = 'fl-coach-pwa-v1.8.6';
+const CACHE_NAME = 'fl-coach-pwa-v1.8.7';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS.map(a => new Request(a, { cache: 'reload' })))).catch(() => {})
   );
 });
 
@@ -53,7 +53,7 @@ self.addEventListener('fetch', event => {
   // and open INSTANTLY from offline cache when there is no internet or weak signal!
   if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
     event.respondWith(
-      fetchWithTimeout(req, 2500).then(res => {
+      fetchWithTimeout(new Request(req.url, { cache: 'no-store', credentials: 'same-origin' }), 4000).then(res => {
         if (res && res.ok) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then(c => c.put('./index.html', clone)).catch(() => {});
